@@ -1,0 +1,1 @@
+{"location":{"end":{"column":19,"line":4},"start":{"column":1,"line":3}},"reason":"includes are not sorted","filename":"UnsortedImports.pl","diff":"@@ -3 +3 @@\n-use Scalar::Util qw(readonly);\n+\n@@ -4,0 +5 @@\n+use Scalar::Util qw(readonly);\n"}

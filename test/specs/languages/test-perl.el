@@ -53,6 +53,15 @@
                                :line 3 :column 1 :end-line 3 :end-column 26
                                :replacement "use POSIX qw( ceil );")))))
 
+    (flycheck-buttercup-def-parse-test
+     perl-perlimports "language/perl/UnsortedImports.pl"
+     `(3 1 info "includes are not sorted:
+-use Scalar::Util qw(readonly);
++
+@@ -4,0 +5 @@
++use Scalar::Util qw(readonly);"
+         :end-line 4 :end-column 20))
+
     (it "attaches the diff's replacement as the perlimports fix"
       ;; The comparable-error matcher strips fixes, so assert directly
       (with-temp-buffer
