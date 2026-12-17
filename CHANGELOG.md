@@ -8,6 +8,7 @@
 
 ### Changes
 
+- [#2439](https://github.com/flycheck/flycheck/pull/2439): The `below` annotation style puts a line's rightmost error first and runs a rail down from the column of each error still to come, so every message stays tied to its column, as Neovim's `virtual_lines` and Helix's inline diagnostics draw them; errors that share a column stay most severe first.
 - [#2431](https://github.com/flycheck/flycheck/pull/2431): `python-mypy` lets mypy find its own configuration, from the project root it runs in, instead of passing it the first `mypy.ini`, `pyproject.toml` or `setup.cfg` Flycheck found in any parent or the home directory; `flycheck-python-mypy-config` now defaults to nil, and still forces a file when set, which a configuration above the project root needs before mypy 1.15.
 - [#2427](https://github.com/flycheck/flycheck/pull/2427): `flycheck-verify-setup` says no configuration file is set for a checker whose configuration file option is nil, as `python-ruff`'s now is, instead of warning that none was found.
 - [#2427](https://github.com/flycheck/flycheck/pull/2427): `python-ruff` lets Ruff find its own configuration, the one nearest to the checked file, instead of passing it the first `.ruff.toml`, `ruff.toml` or `pyproject.toml` Flycheck found in any parent or the home directory; `flycheck-python-ruff-config` now defaults to nil, and still forces a file when set.
@@ -42,6 +43,7 @@
 
 ### Bugs fixed
 
+- [#2438](https://github.com/flycheck/flycheck/pull/2438): A `below` annotation's connector stands under its error's column again, instead of in the first column whatever the column, since [#2368](https://github.com/flycheck/flycheck/pull/2368) made the block a `display` string, in which Emacs ignores the `:align-to` pad.
 - [#2432](https://github.com/flycheck/flycheck/pull/2432): The related locations without a file of their own of an error in another file name that file, under the error's message, in the error list's `j` prompt and in its `↳` badge's tooltip, instead of a bare line and column that read as the current buffer's.
 - [#2432](https://github.com/flycheck/flycheck/pull/2432): A buffer that comes to visit another file, as when the file is renamed, is checked again under `save` or `mode-enabled`, instead of keeping errors that name the old file until the next edit, which jumping to an error or its related locations then opened.
 - [#2432](https://github.com/flycheck/flycheck/pull/2432): Inline annotations show a buffer's own errors in an indirect clone of it, where they no longer delete the base buffer's annotations or name its file as another file's.

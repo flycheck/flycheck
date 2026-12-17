@@ -251,10 +251,67 @@ block replaces that line's newline, so it begins with one."
                (flycheck-annotate--overlays nil)
                (ov (flycheck-annotate-below-style errs eol t))
                (s (test-annotate/text ov)))
-          ;; the leading pad aligns to display column 8, not 1
-          ;; index 0 is the newline the block stands in for; the pad follows
-          (expect (get-text-property 1 'display s)
-                  :to-equal '(space :align-to 8)))))
+          ;; the leading pad reaches display column 8, not 1, in plain
+          ;; spaces: Emacs ignores an `:align-to' stretch inside the
+          ;; `display' string the block becomes.  Index 0 is the newline
+          ;; the block stands in for; the pad follows.
+          (expect (string-match-p "\\`\n \\{8\\}[^ ]" s) :to-be-truthy)
+          (expect (text-property-not-all 0 (length s) 'display nil s)
+                  :to-be nil))))
+
+    (it "puts the rightmost error first and rails the ones still to come"
+      (flycheck-buttercup-with-temp-buffer
+        (insert "foo(bar, baz)\n")
+        (let* ((eol (save-excursion (goto-char (point-min)) (line-end-position)))
+               ;; most severe first, as the caller hands them over
+               (errs (list (flycheck-error-new-at 1 1 'error "foo"
+                                                  :checker 'emacs-lisp)
+                           (flycheck-error-new-at 1 5 'warning "bar"
+                                                  :checker 'emacs-lisp)
+                           (flycheck-error-new-at 1 10 'info "baz"
+                                                  :checker 'emacs-lisp)))
+               (flycheck-annotate--overlays nil)
+               (ov (flycheck-annotate-below-style errs eol t))
+               (rows (split-string (substring-no-properties
+                                    (test-annotate/text ov))
+                                   "\n" t)))
+          ;; each rail and connector stands in its error's column
+          (expect rows :to-equal '("│   │    └─ baz"
+                                   "│   └─ bar"
+                                   "└─ foo")))))
+
+    (it "joins errors that share a column on one rail"
+      (flycheck-buttercup-with-temp-buffer
+        (insert "foo(bar)\n")
+        (let* ((eol (save-excursion (goto-char (point-min)) (line-end-position)))
+               (errs (list (flycheck-error-new-at 1 5 'error "first"
+                                                  :checker 'emacs-lisp)
+                           (flycheck-error-new-at 1 5 'warning "second"
+                                                  :checker 'emacs-lisp)))
+               (flycheck-annotate--overlays nil)
+               (ov (flycheck-annotate-below-style errs eol t))
+               (rows (split-string (substring-no-properties
+                                    (test-annotate/text ov))
+                                   "\n" t)))
+          ;; most severe first within the column, and only the last closes it
+          (expect rows :to-equal '("    ├─ first" "    └─ second")))))
+
+    (it "carries the rails past a message's own line breaks"
+      (flycheck-buttercup-with-temp-buffer
+        (insert "foo(bar)\n")
+        (let* ((eol (save-excursion (goto-char (point-min)) (line-end-position)))
+               (errs (list (flycheck-error-new-at 1 1 'error "left"
+                                                  :checker 'emacs-lisp)
+                           (flycheck-error-new-at 1 5 'error "two\nlines"
+                                                  :checker 'emacs-lisp)))
+               (flycheck-annotate--overlays nil)
+               (ov (flycheck-annotate-below-style errs eol t))
+               (rows (split-string (substring-no-properties
+                                    (test-annotate/text ov))
+                                   "\n" t)))
+          ;; the wrapped line sits under its message, the rail to the
+          ;; left error running past it
+          (expect rows :to-equal '("│   └─ two" "│      lines" "└─ left")))))
 
     (it "adds no pad for an error in the first column"
       (flycheck-buttercup-with-temp-buffer

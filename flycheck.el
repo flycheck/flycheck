@@ -9862,40 +9862,77 @@ there is no newline to replace, the string hangs off ANCHOR as a
           (overlay-put ov 'evaporate t)))
       (flycheck-annotate--track ov))))
 
+(defun flycheck-annotate--rails (pending col rail)
+  "Return a row's lead-in, in spaces and RAILs, up to display column COL.
+
+PENDING holds the columns of the errors still to come in the block, each
+left of or at COL.  Every distinct one left of COL gets a RAIL running
+down to its own row."
+  (let ((out "")
+        (at 0))
+    (dolist (c (sort (delete-dups (seq-filter (lambda (c) (< c col)) pending))
+                     #'<))
+      (setq out (concat out (make-string (- c at) ?\s) rail)
+            at (+ c (string-width rail))))
+    (concat out (make-string (max 0 (- col at)) ?\s))))
+
 (defun flycheck-annotate-below-style (errors anchor _focused)
   "Render ERRORS on their own lines below the line ending at ANCHOR.
 
-Each error gets its own message, prefixed with a connector aligned under
-its column.  Alignment uses a `:align-to' stretch measured in display
-columns, so it lines up under tab-indented code and past a line-number
-gutter.  FOCUSED is ignored."
-  (let* ((n (length errors))
-         (i 0)
-         (connectors (flycheck-annotate--connectors))
+Each error gets its own message, prefixed with a connector under its
+column.  The rightmost error comes first, and a rail runs down from the
+column of every error still to come, so each message stays tied to its
+column, as Neovim's `virtual_lines' and Helix's inline diagnostics draw
+them.  Errors that share a column keep their order, most severe first.
+
+Alignment pads with spaces up to each display column, so it lines up
+under tab-indented code and past a line-number gutter.  Not an
+`:align-to' stretch: the block becomes a `display' string, and Emacs
+ignores `space' specs inside one.  FOCUSED is ignored."
+  (let* ((connectors (flycheck-annotate--connectors))
+         (rail (propertize (if (char-displayable-p ?\N{BOX DRAWINGS LIGHT VERTICAL})
+                               "\N{BOX DRAWINGS LIGHT VERTICAL}"
+                             "|")
+                           'face 'flycheck-annotate-connector))
          (bol (save-excursion (goto-char anchor) (line-beginning-position)))
+         ;; `sort' is stable, so errors in one column stay most severe first
+         (rows (sort (mapcar (lambda (err)
+                               (cons (flycheck-annotate--display-column
+                                      err bol anchor)
+                                     err))
+                             errors)
+                     (lambda (a b) (> (car a) (car b)))))
          (lines nil))
-    (dolist (err errors)
-      (setq i (1+ i))
-      (let* ((col (flycheck-annotate--display-column err bol anchor))
-             (pad (if (> col 0)
-                      (propertize " " 'display `(space :align-to ,col))
-                    ""))
+    (while rows
+      (let* ((col (caar rows))
+             (err (cdar rows))
+             (pending (mapcar #'car (setq rows (cdr rows))))
+             (more (memq col pending))  ; another error in this column follows
+             (lead (flycheck-annotate--rails pending col rail))
+             ;; Wrapped lines and related locations sit under the message,
+             ;; carrying this column's rail on when its next error follows
+             (cont (concat "\n" lead (if more rail " ") "  "))
              (face (flycheck-annotate--level-face (flycheck-error-level err)))
-             (conn (propertize (if (= i n) (cdr connectors) (car connectors))
+             (conn (propertize (if more (car connectors) (cdr connectors))
                                'face 'flycheck-annotate-connector))
              (msg (concat (flycheck-annotate--fix-marker err)
-                          (propertize (funcall flycheck-annotate-format-function err)
-                                      'face face)))
+                          (mapconcat
+                           #'identity
+                           (split-string
+                            (propertize (funcall flycheck-annotate-format-function err)
+                                        'face face)
+                            "\n")
+                           cont)))
              ;; Trail the error's secondary locations on their own aligned
              ;; lines, dimmed so they read as annotations of the message above.
              (rels (mapconcat
                     (lambda (loc)
-                      (concat "\n" pad
-                              (propertize "  ↳ " 'face 'flycheck-annotate-connector)
+                      (concat cont
+                              (propertize "↳ " 'face 'flycheck-annotate-connector)
                               (propertize (flycheck-related-location-format loc)
                                           'face 'shadow)))
                     (flycheck-error-relations err) "")))
-        (push (concat pad conn msg rels) lines)))
+        (push (concat lead conn msg rels) lines)))
     (flycheck-annotate--make-below-overlay
      anchor (string-join (nreverse lines) "\n")
      ;; Same level the line tint uses, so the two always agree
