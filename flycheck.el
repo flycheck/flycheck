@@ -9866,9 +9866,10 @@ there is no newline to replace, the string hangs off ANCHOR as a
   "Render ERRORS on their own lines below the line ending at ANCHOR.
 
 Each error gets its own message, prefixed with a connector aligned under
-its column.  Alignment uses a `:align-to' stretch measured in display
-columns, so it lines up under tab-indented code and past a line-number
-gutter.  FOCUSED is ignored."
+its column.  Alignment pads with spaces up to the error's display column,
+so it lines up under tab-indented code and past a line-number gutter.
+Not an `:align-to' stretch: the block becomes a `display' string, and
+Emacs ignores `space' specs inside one.  FOCUSED is ignored."
   (let* ((n (length errors))
          (i 0)
          (connectors (flycheck-annotate--connectors))
@@ -9877,9 +9878,7 @@ gutter.  FOCUSED is ignored."
     (dolist (err errors)
       (setq i (1+ i))
       (let* ((col (flycheck-annotate--display-column err bol anchor))
-             (pad (if (> col 0)
-                      (propertize " " 'display `(space :align-to ,col))
-                    ""))
+             (pad (make-string col ?\s))
              (face (flycheck-annotate--level-face (flycheck-error-level err)))
              (conn (propertize (if (= i n) (cdr connectors) (car connectors))
                                'face 'flycheck-annotate-connector))

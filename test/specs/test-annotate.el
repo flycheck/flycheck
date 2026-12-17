@@ -251,10 +251,13 @@ block replaces that line's newline, so it begins with one."
                (flycheck-annotate--overlays nil)
                (ov (flycheck-annotate-below-style errs eol t))
                (s (test-annotate/text ov)))
-          ;; the leading pad aligns to display column 8, not 1
-          ;; index 0 is the newline the block stands in for; the pad follows
-          (expect (get-text-property 1 'display s)
-                  :to-equal '(space :align-to 8)))))
+          ;; the leading pad reaches display column 8, not 1, in plain
+          ;; spaces: Emacs ignores an `:align-to' stretch inside the
+          ;; `display' string the block becomes.  Index 0 is the newline
+          ;; the block stands in for; the pad follows.
+          (expect (string-match-p "\\`\n \\{8\\}[^ ]" s) :to-be-truthy)
+          (expect (text-property-not-all 0 (length s) 'display nil s)
+                  :to-be nil))))
 
     (it "adds no pad for an error in the first column"
       (flycheck-buttercup-with-temp-buffer
