@@ -9851,8 +9851,10 @@ there is no newline to replace, the string hangs off ANCHOR as a
       (add-face-text-property 0 (length string) background 'append string))
     ;; A display string takes its base face from the newline it replaces,
     ;; overlays included, so the block would light up under `hl-line' or
-    ;; an active region; `default' underneath everything keeps it plain
-    (add-face-text-property 0 (length string) 'default 'append string)
+    ;; an active region; `default' underneath everything but the code's
+    ;; own newline keeps it plain
+    (add-face-text-property 2 (length string) '(:inherit default :extend t)
+                            'append string)
     (let ((ov (make-overlay anchor (if last anchor (1+ anchor)) nil t nil)))
       (overlay-put ov 'priority 100)
       (cond

@@ -215,10 +215,14 @@ block replaces that line's newline, so it begins with one."
                (text (test-annotate/text ov)))
           (dotimes (i (length text))
             (expect (test-annotate/faces-at ov i)
-                    :not :to-contain 'flycheck-annotate-error-background)
-            ;; and it stays plain under hl-line or the region: the display
-            ;; string would otherwise inherit the newline's overlay faces
-            (expect (test-annotate/faces-at ov i) :to-contain 'default)))))
+                    :not :to-contain 'flycheck-annotate-error-background))
+          (cl-flet ((plain-p (i)
+                      (let ((face (get-text-property i 'face text))
+                            (plain '(:inherit default :extend t)))
+                        (and (or (equal face plain) (member plain face)) t))))
+            (expect (plain-p 0) :to-be nil)
+            (dotimes (i (1- (length text)))
+              (expect (plain-p (1+ i)) :to-be t))))))
 
     (it "stacks each message on its own line under the code"
       (flycheck-buttercup-with-temp-buffer
