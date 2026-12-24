@@ -289,6 +289,14 @@
          '(9 nil warning "`this-function-is-not-declared' was defined in this-file-does-not-exist.el: file not found"
              :checker emacs-lisp))))
 
+    (flycheck-buttercup-def-checker-test emacs-lisp emacs-lisp duplicate-warnings
+      (flycheck-buttercup-should-syntax-check
+       "language/emacs-lisp/duplicate-warnings.el" 'emacs-lisp-mode
+       '(22 5 warning "`duplicate-warnings-old' is an obsolete function (as of 1.0); use `ignore' instead."
+            :checker emacs-lisp)
+       '(23 5 warning "`duplicate-warnings-old' is an obsolete function (as of 1.0); use `ignore' instead."
+            :checker emacs-lisp)))
+
     (flycheck-buttercup-def-checker-test emacs-lisp emacs-lisp disable-check-declare
       (let ((flycheck-emacs-lisp-check-declare nil))
         (flycheck-buttercup-should-syntax-check
