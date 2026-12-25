@@ -175,6 +175,38 @@
       (let ((errors (list (flycheck-error-new-at nil nil))))
         (expect (flycheck-fill-empty-line-numbers errors)
                 :to-be-equal-flycheck-errors
-                (list (flycheck-error-new-at 0 nil)))))))
+                (list (flycheck-error-new-at 0 nil))))))
+
+  (describe "flycheck-remove-duplicate-errors"
+    (it "keeps the first of several equal errors"
+      (let ((errors (list (flycheck-error-new-at 3 4 'warning "Foo")
+                          (flycheck-error-new-at 1 2 'warning "Foo")
+                          (flycheck-error-new-at 3 4 'warning "Foo")
+                          (flycheck-error-new-at 3 4 'warning "Foo"))))
+        (expect (flycheck-remove-duplicate-errors errors)
+                :to-be-equal-flycheck-errors
+                (list (flycheck-error-new-at 3 4 'warning "Foo")
+                      (flycheck-error-new-at 1 2 'warning "Foo")))))
+
+    (it "keeps errors that differ in anything"
+      (let ((errors (list (flycheck-error-new-at 1 2 'warning "Foo")
+                          (flycheck-error-new-at 2 2 'warning "Foo")
+                          (flycheck-error-new-at 1 3 'warning "Foo")
+                          (flycheck-error-new-at 1 2 'error "Foo")
+                          (flycheck-error-new-at 1 2 'warning "Bar")
+                          (flycheck-error-new-at 1 2 'warning "Foo"
+                                                 :end-column 5)
+                          (flycheck-error-new-at 1 2 'warning "Foo"
+                                                 :id "foo")
+                          (flycheck-error-new-at 1 2 'warning "Foo"
+                                                 :filename "foo.el"))))
+        (expect (flycheck-remove-duplicate-errors errors)
+                :to-be-equal-flycheck-errors errors)))
+
+    (it "leaves the list it is given alone"
+      (let ((errors (list (flycheck-error-new-at 1 2)
+                          (flycheck-error-new-at 1 2))))
+        (flycheck-remove-duplicate-errors errors)
+        (expect (length errors) :to-equal 2)))))
 
 ;;; test-error-filters.el ends here

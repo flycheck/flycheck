@@ -7148,6 +7148,18 @@ Return ERRORS."
           errors)
   errors)
 
+(defun flycheck-remove-duplicate-errors (errors)
+  "Remove errors that repeat an earlier one in ERRORS.
+
+Two errors are duplicates only if they agree in everything, that
+is, in their position, level and message among others.
+
+Use as `:error-filter' for syntax checkers that report the same
+problem more than once.
+
+Return a new list with the first of each group of equal ERRORS."
+  (delete-dups (copy-sequence errors)))
+
 
 ;;; Error analysis
 (defun flycheck-count-errors (errors)
@@ -16911,9 +16923,12 @@ See Info Node `(elisp)Byte Compilation'."
             line-end))
   :error-filter
   (lambda (errors)
-    (flycheck-fill-empty-line-numbers
-     (flycheck-collapse-error-message-whitespace
-      (flycheck-sanitize-errors errors))))
+    ;; The byte compiler warns once for each copy of a form a macro makes, e.g.
+    ;; five times for one obsolete command in the `:bind' of `use-package'
+    (flycheck-remove-duplicate-errors
+     (flycheck-fill-empty-line-numbers
+      (flycheck-collapse-error-message-whitespace
+       (flycheck-sanitize-errors errors)))))
   :modes (emacs-lisp-mode lisp-interaction-mode)
   :enabled flycheck--emacs-lisp-byte-compile-enabled-p
   :verify
